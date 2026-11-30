@@ -36,10 +36,11 @@ if ($LASTEXITCODE -eq 0 -and $cluster) {
         }
 
         kubectl delete ingress --all --all-namespaces --wait=true --timeout=5m
-        $lbSvcs = kubectl get svc -A -o jsonpath='{range .items[?(@.spec.type=="LoadBalancer")]}{.metadata.namespace}/{.metadata.name}{"\n"}{end}'
-        foreach ($s in ($lbSvcs -split "`n" | Where-Object { $_ })) {
-            $ns, $name = $s -split '/'
-            kubectl delete svc $name -n $ns --wait=true --timeout=5m
+        # Parse JSON in PowerShell: Windows PowerShell 5.1 strips the inner double quotes from a
+        # jsonpath filter like ?(@.spec.type=="LoadBalancer") when calling kubectl, which breaks it.
+        $svcs = kubectl get svc -A -o json | ConvertFrom-Json
+        foreach ($s in ($svcs.items | Where-Object { $_.spec.type -eq 'LoadBalancer' })) {
+            kubectl delete svc $s.metadata.name -n $s.metadata.namespace --wait=true --timeout=5m
         }
 
         # Wait until the controller has actually removed the ALBs/NLBs it owns.
