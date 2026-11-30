@@ -28,7 +28,7 @@ spec:
               containerPort: 9898
           env:
             - name: PODINFO_UI_MESSAGE
-              value: "Hello from Argo CD - v2"
+              value: "Hello from Argo CD - v1"
             - name: PODINFO_UI_COLOR
               value: "#34577c"
           readinessProbe:
