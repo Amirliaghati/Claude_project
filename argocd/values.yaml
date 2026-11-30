@@ -1,0 +1,24 @@
+# Helm values for the argo-cd chart (argo/argo-cd), installed by scripts/up.ps1.
+# Prototype settings: small footprint, UI reached only via kubectl port-forward.
+
+global:
+  domain: localhost:8080
+
+configs:
+  cm:
+    # Poll Git every ~60s instead of the default 120s (+jitter) so changes show up faster.
+    timeout.reconciliation: 60s
+    timeout.reconciliation.jitter: 10s
+  params:
+    # Serve the UI over plain HTTP inside the cluster; we only reach it through port-forward.
+    server.insecure: true
+
+# Not needed for the prototype: SSO (dex) and notifications.
+dex:
+  enabled: false
+notifications:
+  enabled: false
+
+server:
+  service:
+    type: ClusterIP # no public load balancer for the Argo CD UI

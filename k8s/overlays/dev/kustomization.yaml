@@ -1,0 +1,15 @@
+# What Argo CD deploys (argocd/bootstrap.yaml points here).
+# To release: change newName/newTag below and push. CI (phase 5) will do this automatically,
+# switching to the ECR image: <account>.dkr.ecr.us-east-2.amazonaws.com/demo-app:<git-sha>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: demo
+resources:
+  - ../../base
+labels:
+  - pairs:
+      env: dev
+images:
+  - name: demo-app
+    newName: ghcr.io/stefanprodan/podinfo # public demo image until CI pushes ours to ECR
+    newTag: "6.7.1"

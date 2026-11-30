@@ -1,0 +1,31 @@
+# The one object we apply by hand (scripts/up.ps1). Everything else comes from Git.
+# Argo CD watches k8s/overlays/dev on main and keeps the "demo" namespace in sync with it.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo-app
+  namespace: argocd
+  finalizers:
+    # Deleting this Application also deletes what it deployed (incl. the Ingress -> ALB).
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Amirliaghati/Claude_project.git # public repo: no credentials needed
+    targetRevision: main
+    path: k8s/overlays/dev
+  destination:
+    server: https://kubernetes.default.svc # the cluster Argo CD runs in
+    namespace: demo
+  syncPolicy:
+    automated:
+      prune: true    # delete resources removed from Git
+      selfHeal: true # revert manual changes made with kubectl
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
