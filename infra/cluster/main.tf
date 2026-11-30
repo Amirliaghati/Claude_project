@@ -68,9 +68,22 @@ module "eks" {
   # Reach the API server from your laptop. Prototype only; restrict CIDRs or go private in real setups.
   endpoint_public_access = true
 
-  # Access entries (not aws-auth ConfigMap); whoever runs terraform becomes cluster admin.
+  # Access entries (not aws-auth ConfigMap). Runs happen in HCP Terraform, so the "creator"
+  # is the HCP role, not you; grant cluster-admin explicitly to the principals listed.
   authentication_mode                      = "API"
-  enable_cluster_creator_admin_permissions = true
+  enable_cluster_creator_admin_permissions = false
+
+  access_entries = {
+    for i, arn in var.admin_principal_arns : "admin-${i}" => {
+      principal_arn = arn
+      policy_associations = {
+        admin = {
+          policy_arn   = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+          access_scope = { type = "cluster" }
+        }
+      }
+    }
+  }
 
   # Cost savers for a throwaway cluster:
   # - no customer-managed KMS key (EKS still encrypts secrets with an AWS-owned key by default);

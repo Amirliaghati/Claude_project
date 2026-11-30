@@ -120,19 +120,36 @@ Also: an AWS account with admin access for setup, and `aws configure` done.
 
 ## Session runbook
 
-Terraform is split in two stacks (state is local, git-ignored):
+Terraform is split in two stacks; state and runs live in **HCP Terraform** (org `a-liaghati-org`, project `eks-argocd-prototype`), which authenticates to AWS via OIDC (no stored keys):
 
-| Stack | Contents | Lifecycle | Cost |
-|---|---|---|---|
-| `infra/persistent` | ECR repo, GitHub OIDC provider, CI push role | apply once, keep | cents/month |
-| `infra/cluster` | VPC, NAT, EKS, node group, LB controller IAM | up/down every session | ~$0.25/hr |
+| Stack | Contents | HCP workflow | Lifecycle | Cost |
+|---|---|---|---|---|
+| `infra/persistent` | ECR repo, GitHub OIDC + CI push role, HCP OIDC + run role | VCS-driven (plan on PR, apply on merge) | apply once, keep | cents/month |
+| `infra/cluster` | VPC, NAT, EKS, node group, LB controller IAM | CLI-driven (`up.ps1`/`down.ps1`) | up/down every session | ~$0.25/hr |
+
+One-time bootstrap (HCP needs an AWS role before it can run anything, so the first apply is local):
 
 ```powershell
-# once
+# 1. Create AWS-side resources incl. the HCP run role, with local state
 terraform -chdir=infra/persistent init
 terraform -chdir=infra/persistent apply
 
-# each session
+# 2. In HCP Terraform: create project "eks-argocd-prototype" and a variable set on it with
+#    env vars  TFC_AWS_PROVIDER_AUTH = true
+#              TFC_AWS_RUN_ROLE_ARN  = <output hcp_run_role_arn>
+#    and on workspace proto-cluster the HCL terraform variable
+#              admin_principal_arns  = ["<your IAM user ARN>"]
+
+# 3. Log in and move persistent state to HCP (add a cloud block, then:)
+terraform login
+terraform -chdir=infra/persistent init -migrate-state
+
+# 4. Connect workspace proto-persistent to GitHub (VCS), working directory infra/persistent
+```
+
+Each session:
+
+```powershell
 .\scripts\up.ps1     # ~15-20 min
 .\scripts\down.ps1   # ~10-15 min; removes ALBs first, then terraform destroy
 ```

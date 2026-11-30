@@ -10,6 +10,7 @@
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 $tf   = Join-Path $root 'infra\cluster'
+if (-not $env:TF_CLOUD_ORGANIZATION) { $env:TF_CLOUD_ORGANIZATION = 'a-liaghati-org' }
 
 function Invoke-Native([string]$what, [scriptblock]$cmd) {
     Write-Host "`n==> $what" -ForegroundColor Cyan
