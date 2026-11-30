@@ -120,32 +120,26 @@ Also: an AWS account with admin access for setup, and `aws configure` done.
 
 ## Session runbook
 
-Terraform is split in two stacks; state and runs live in **HCP Terraform** (org `a-liaghati-org`, project `eks-argocd-prototype`), which authenticates to AWS via OIDC (no stored keys):
+Terraform is split in two stacks. Both run from your laptop and keep state in an **S3 bucket**
+(versioned, encrypted, public access blocked) with S3-native locking (`use_lockfile`):
 
-| Stack | Contents | HCP workflow | Lifecycle | Cost |
+| Stack | Contents | State key | Lifecycle | Cost |
 |---|---|---|---|---|
-| `infra/persistent` | ECR repo, GitHub OIDC + CI push role, HCP OIDC + run role | VCS-driven (plan on PR, apply on merge) | apply once, keep | cents/month |
-| `infra/cluster` | VPC, NAT, EKS, node group, LB controller IAM | CLI-driven (`up.ps1`/`down.ps1`) | up/down every session | ~$0.25/hr |
+| `infra/persistent` | ECR repo, GitHub OIDC + CI push role, the state bucket itself | `persistent/terraform.tfstate` | apply once, keep | cents/month |
+| `infra/cluster` | VPC, NAT, EKS, node group, LB controller IAM | `cluster/terraform.tfstate` | up/down every session | ~$0.25/hr |
 
-One-time bootstrap (HCP needs an AWS role before it can run anything, so the first apply is local):
+One-time bootstrap (already done): the bucket is defined in `infra/persistent`, so that stack was
+first applied with local state, then moved into the bucket:
 
 ```powershell
-# 1. Create AWS-side resources incl. the HCP run role, with local state
-terraform -chdir=infra/persistent init
-terraform -chdir=infra/persistent apply
-
-# 2. In HCP Terraform: create project "eks-argocd-prototype" and a variable set on it with
-#    env vars  TFC_AWS_PROVIDER_AUTH = true
-#              TFC_AWS_RUN_ROLE_ARN  = <output hcp_run_role_arn>
-#    and on workspace proto-cluster the HCL terraform variable
-#              admin_principal_arns  = ["<your IAM user ARN>"]
-
-# 3. Log in and move persistent state to HCP (add a cloud block, then:)
-terraform login
+terraform -chdir=infra/persistent init      # (backend.tf absent at first -> local state)
+terraform -chdir=infra/persistent apply     # creates ECR, CI role, state bucket
+# add backend.tf, then:
 terraform -chdir=infra/persistent init -migrate-state
-
-# 4. Connect workspace proto-persistent to GitHub (VCS), working directory infra/persistent
 ```
+
+HCP Terraform was tried as the state/run backend but is blocked by an account issue
+(standalone account not linked to the HCP org). It can be revisited later.
 
 Each session:
 

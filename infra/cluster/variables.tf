@@ -15,12 +15,9 @@ variable "kubernetes_version" {
 }
 
 variable "admin_principal_arns" {
-  description = "IAM users/roles that get cluster-admin (e.g. your IAM user). Set in the HCP workspace, not in git."
+  description = "Extra IAM users/roles that get cluster-admin. The principal running terraform is already admin; don't repeat it here."
   type        = list(string)
-  validation {
-    condition     = length(var.admin_principal_arns) > 0
-    error_message = "Set at least one admin principal ARN, or nobody can use kubectl on the cluster."
-  }
+  default     = []
 }
 
 variable "node_instance_type" {

@@ -68,10 +68,10 @@ module "eks" {
   # Reach the API server from your laptop. Prototype only; restrict CIDRs or go private in real setups.
   endpoint_public_access = true
 
-  # Access entries (not aws-auth ConfigMap). Runs happen in HCP Terraform, so the "creator"
-  # is the HCP role, not you; grant cluster-admin explicitly to the principals listed.
+  # Access entries (not aws-auth ConfigMap). Terraform runs on your laptop, so you (the creator)
+  # get cluster-admin; admin_principal_arns can add more admins (e.g. a teammate or CI role).
   authentication_mode                      = "API"
-  enable_cluster_creator_admin_permissions = false
+  enable_cluster_creator_admin_permissions = true
 
   access_entries = {
     for i, arn in var.admin_principal_arns : "admin-${i}" => {
